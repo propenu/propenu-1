@@ -389,6 +389,28 @@ body.project-modal-open .propenu-site-navbar {
 /* ------------------------------------ */
 /* Marquee Animation                    */
 /* ------------------------------------ */
+@keyframes providerPromoGlow {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.48;
+    transform: translate3d(2%, -1%, 0) scale(1.04);
+  }
+}
+
+.provider-promo-glow {
+  animation: providerPromoGlow 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider-promo-glow {
+    animation: none;
+  }
+}
+
 @keyframes marqueeScroll {
   0% {
     transform: translateX(0);

@@ -461,15 +461,23 @@ async function persistCloudMessage(params: {
 const REGISTRATION_GREETING =
   /^(hi+|hello+|hey+|hai|helo|namaste|namaskar|good morning|good evening|good afternoon)(\s+\S+){0,3}$/;
 
+/** propenu.com prefilled WhatsApp messages, compared after the same normalization. */
+const PREFILLED_GREETINGS = new Set([
+  "hi i'd like to explore propenu for my property needs",
+]);
+
 /** "hi" / "hello" from a new chat. Longer questions are left to the normal inbox. */
 export function isWhatsAppGreeting(text: string) {
   const normalized = String(text || "")
     .trim()
     .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc`]/g, "'")
     .replace(/[!.,?]+/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!normalized || normalized.length > 40) return false;
+  if (!normalized) return false;
+  if (PREFILLED_GREETINGS.has(normalized)) return true;
+  if (normalized.length > 40) return false;
   return REGISTRATION_GREETING.test(normalized);
 }
 
@@ -888,6 +896,32 @@ function isMoreOptionsChoice(text: string) {
     normalized === "more option" ||
     normalized === "moreoptions"
   );
+}
+
+/** propenu_message_not_understood quick replies. */
+function isMainMenuChoice(text: string) {
+  const normalized = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[!.,?]+/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/[_-]+/g, " ");
+  return normalized === "main menu" || normalized === "mainmenu";
+}
+
+function isTalkToSupportChoice(text: string) {
+  const normalized = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[!.,?]+/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/[_-]+/g, " ");
+  return normalized === "talk to support";
+}
+
+/** Media without a caption arrives as "[Image]", "[Location]", ... */
+function isInboundPlaceholder(text: string) {
+  return /^\[[a-z ]+\]$/i.test(String(text || "").trim());
 }
 
 /** Post Property from More Options list / account-created quick reply. */
@@ -1419,6 +1453,9 @@ const EXISTING_USER_TEMPLATE = String(
 ).trim();
 const EXISTING_OWNER_TEMPLATE = String(
   process.env.WHATSAPP_EXISTING_OWNER_TEMPLATE || "existing_owner",
+).trim();
+const MESSAGE_NOT_UNDERSTOOD_TEMPLATE = String(
+  process.env.WHATSAPP_MESSAGE_NOT_UNDERSTOOD_TEMPLATE || "propenu_message_not_understood",
 ).trim();
 const OWNER_BUY_RENT_EXPLORE_TEMPLATE = String(
   process.env.WHATSAPP_OWNER_BUY_RENT_EXPLORE_TEMPLATE ||
@@ -2271,6 +2308,31 @@ async function sendExistingUserOwnerTemplate(waIdRaw: string, nameRaw: string) {
 }
 
 /**
+ * Approved Meta template for text the bot cannot match (e.g. "jsdbfjksd").
+ * Live Meta `propenu_message_not_understood` = body {{1}} + quick replies
+ * "Main Menu" / "Talk to Support". Visitors without an account get 😊 as {{1}}.
+ */
+async function sendMessageNotUnderstoodTemplate(
+  waIdRaw: string,
+  account: { isNew: boolean; name: string },
+) {
+  const name = account.isNew ? "😊" : existingUserDisplayName(account.name);
+  return sendApprovedInboxTemplate({
+    waIdRaw,
+    templateName: MESSAGE_NOT_UNDERSTOOD_TEMPLATE,
+    source: "message_not_understood_template",
+    bodyPreview: `Hello ${name},\n\nWe have received your message on Propenu, but we could not identify your request.\n\nPlease select an option below to continue, or reply "Hi" to view the main menu.`,
+    bodyParams: [name],
+    buttons: [
+      { label: "Main Menu", kind: "quick_reply" },
+      { label: "Talk to Support", kind: "quick_reply" },
+    ],
+    dedupeHours: 1,
+    attemptCooldownMinutes: 12,
+  });
+}
+
+/**
  * Owner Buy / Rent & Explore follow-up.
  * Live Meta template = no body vars + FLOW button "More Options"
  * (navigate_screen MORE_OPTIONS). Without the flow param Meta returns #131009.
@@ -2614,7 +2676,19 @@ async function replyToInboundMessage(waId: string, text: string) {
 
     const account = await findWhatsAppAccount(waId);
     const paused = await isBotPaused(waId);
-    const greeting = isWhatsAppGreeting(inbound);
+    const greeting = isWhatsAppGreeting(inbound) || isMainMenuChoice(inbound);
+
+    // propenu_message_not_understood → "Talk to Support" hands the chat to the inbox team.
+    if (isTalkToSupportChoice(inbound)) {
+      if (paused) return;
+      try {
+        console.log(`WhatsApp Talk to Support ******${String(waId).slice(-4)}`);
+        await handOffToAgent(waId);
+      } catch (err) {
+        console.error("WhatsApp Talk to Support hand-off failed:", err);
+      }
+      return;
+    }
 
     // Search Property from account-created template (or typed) → Buy/Rent options.
     if (isSearchPropertyChoice(inbound)) {
@@ -2895,6 +2969,13 @@ async function replyToInboundMessage(waId: string, text: string) {
     // Existing verified + Hi/Hello → existing_agent template (not every message).
     if (account.isNew) {
       if (paused) {
+        const handedOffRecently = await WhatsAppMessage.exists({
+          waId,
+          direction: "outbound",
+          "raw.source": "agent_handoff",
+          createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        });
+        if (handedOffRecently) return;
         await WhatsAppConversation.updateOne(
           { waId },
           {
@@ -2907,6 +2988,17 @@ async function replyToInboundMessage(waId: string, text: string) {
             },
           },
         );
+      }
+      if (!greeting && !isInboundPlaceholder(inbound)) {
+        try {
+          console.log(
+            `WhatsApp message-not-understood (new user) ******${String(waId).slice(-4)}`,
+          );
+          await sendMessageNotUnderstoodTemplate(waId, account);
+        } catch (err) {
+          console.error("WhatsApp message-not-understood template failed:", err);
+        }
+        return;
       }
       try {
         console.log(
@@ -2923,8 +3015,22 @@ async function replyToInboundMessage(waId: string, text: string) {
       OWNER_GREETING_ALWAYS_SEND && greeting && account.isOwner && !account.isAgent;
     if (paused && !ownerGreetingAlways) return;
 
+    // Unmatched text from agents / owners → message-not-understood (Main Menu / Talk to Support).
+    if (!greeting) {
+      if ((account.isAgent || account.isOwner) && !isInboundPlaceholder(inbound)) {
+        try {
+          console.log(
+            `WhatsApp message-not-understood ******${String(waId).slice(-4)} role=${account.roleName}`,
+          );
+          await sendMessageNotUnderstoodTemplate(waId, account);
+        } catch (err) {
+          console.error("WhatsApp message-not-understood template failed:", err);
+        }
+      }
+      return;
+    }
+
     // Hi/Hello → role-based existing template (agent vs owner/user).
-    if (!greeting) return;
 
     if (account.isAgent) {
       try {

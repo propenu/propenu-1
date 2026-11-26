@@ -89,9 +89,21 @@ function withPublishDate(payload: Record<string, any>) {
   }
 
   if (next.content == null) next.content = "";
-  if (next.url == null) next.url = "";
-  if (next.videoTitle == null) next.videoTitle = "";
-  if (next.videoDescription == null) next.videoDescription = "";
+  next.url = typeof next.url === "string" ? next.url.trim() : "";
+  next.videoTitle =
+    typeof next.videoTitle === "string" ? next.videoTitle.trim() : "";
+  next.videoDescription =
+    typeof next.videoDescription === "string"
+      ? next.videoDescription.trim()
+      : "";
+  if (next.videoFormat != null && String(next.videoFormat).trim() !== "") {
+    next.videoFormat =
+      String(next.videoFormat).trim().toLowerCase() === "short"
+        ? "short"
+        : "landscape";
+  } else {
+    delete next.videoFormat;
+  }
   if (next.category == null) next.category = "";
   if (next.metaTitle == null || next.metaTitle === "") {
     next.metaTitle = next.title || "";
@@ -271,6 +283,12 @@ export const BlogService = {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
 
     const next = withPublishDate(payload);
+    for (const field of [
+      "featuredImage", "content", "url", "videoTitle", "videoDescription",
+      "videoFormat", "category", "metaTitle", "metaDescription", "author",
+    ]) {
+      if (!Object.prototype.hasOwnProperty.call(payload, field)) delete next[field];
+    }
     if (next.slug) {
       next.slug = await ensureUniqueSlug(next.slug, id);
     } else if (next.title) {

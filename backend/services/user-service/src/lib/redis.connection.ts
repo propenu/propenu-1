@@ -59,8 +59,16 @@ function retryStrategy(times: number): number {
  * Prefer REDIS_URL (self-hosted, e.g. redis://:pw@127.0.0.1:6379);
  * UPSTASH_QUEUE_REDIS_URL is kept as a legacy fallback.
  */
+const queueRedisEnvName = () =>
+  process.env.REDIS_URL?.trim() ? "REDIS_URL" : "UPSTASH_QUEUE_REDIS_URL";
+
+/** The HTTP API can run without a queue Redis endpoint. */
+export function isRedisQueueConfigured(): boolean {
+  return Boolean(process.env[queueRedisEnvName()]?.trim());
+}
+
 const buildRedisConnection = (): RedisOptions => {
-  const envName = process.env.REDIS_URL?.trim() ? "REDIS_URL" : "UPSTASH_QUEUE_REDIS_URL";
+  const envName = queueRedisEnvName();
   const redisUrl = process.env[envName]?.trim();
   if (!redisUrl) {
     throw new Error(
@@ -99,8 +107,15 @@ const buildRedisConnection = (): RedisOptions => {
   };
 };
 
-export const redisConnection = buildRedisConnection();
+let cachedConnection: RedisOptions | undefined;
+
+/** Built on first use so a missing queue URL does not stop the user API from booting. */
+export function getRedisConnection(): RedisOptions {
+  if (!cachedConnection) cachedConnection = buildRedisConnection();
+  return cachedConnection;
+}
 
 export function describeRedisTarget(): string {
-  return `${(redisConnection as any).host}:${(redisConnection as any).port} (tls=${(redisConnection as any).tls ? "on" : "off"})`;
+  const { host, port, tls } = getRedisConnection();
+  return `${host}:${port} (tls=${tls ? "on" : "off"})`;
 }

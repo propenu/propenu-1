@@ -8,6 +8,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import LoginDialog from "@/app/(auth)/Login";
 import RegisterDialog from "@/app/(auth)/Register";
+import ProviderLoginDialog from "@/components/serviceProvider/ProviderLoginDialog";
+import ProviderGreeting from "@/components/serviceProvider/ProviderGreeting";
+import {
+  readServiceProviderAuth,
+  providerAuthFromAccount,
+  writeServiceProviderAuth,
+  type ServiceProviderAuth,
+} from "@/utilies/serviceProviderAuth";
 import Cookies from "js-cookie";
 import { getSiteLogo, getUserNotificationSummary, me } from "@/data/ClientData";
 import UserGreeting, { getOptionsForRole } from "@/app/(auth)/UserGreeting";
@@ -84,6 +92,8 @@ const Navbar = () => {
   const [mobileOpen_city, setMobileOpen_city] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
+  const [providerLoginOpen, setProviderLoginOpen] = useState(false);
+  const [providerAuth, setProviderAuth] = useState<ServiceProviderAuth | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const mobileDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -98,6 +108,38 @@ const Navbar = () => {
   const { selectedCity: storedCity, locations, selectCity } = useCity();
   const [hasMounted, setHasMounted] = useState(false);
   useEffect(() => setHasMounted(true), []);
+  useEffect(() => {
+    const syncProviderAuth = () => setProviderAuth(readServiceProviderAuth());
+    syncProviderAuth();
+    window.addEventListener("storage", syncProviderAuth);
+    window.addEventListener("propenu:service-provider-auth", syncProviderAuth);
+    return () => {
+      window.removeEventListener("storage", syncProviderAuth);
+      window.removeEventListener("propenu:service-provider-auth", syncProviderAuth);
+    };
+  }, []);
+  useEffect(() => {
+    if (!providerAuth?.token || !providerAuth.providerId || providerAuth.services) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/users/service-providers/${providerAuth.providerId}`,
+          { headers: { Authorization: `Bearer ${providerAuth.token}` } },
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.provider || cancelled) return;
+        const current = readServiceProviderAuth();
+        if (current?.token !== providerAuth.token || current.services) return;
+        writeServiceProviderAuth(providerAuthFromAccount(providerAuth, data.provider));
+      } catch {
+        /* keep stored auth */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [providerAuth]);
   useEffect(() => {
     if (!servicesOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -453,12 +495,27 @@ const Navbar = () => {
                 </Link>
 
                 {isServiceProviderPage ? (
-                  <Link
-                    href="/service-provider#provider-plan"
-                    className="inline-flex h-10 shrink-0 items-center rounded-md bg-[#27AE60] px-3 text-[12px] font-semibold text-white"
-                  >
-                    Join as a provider
-                  </Link>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {providerAuth ? (
+                      <div className="min-w-0 max-w-[170px]">
+                        <ProviderGreeting auth={providerAuth} />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setProviderLoginOpen(true)}
+                        className="inline-flex h-10 items-center rounded-md border border-[#d6ebdb] bg-white px-3 text-[12px] font-semibold text-[#1f8f4d]"
+                      >
+                        Provider login
+                      </button>
+                    )}
+                    <Link
+                      href="/service-provider/register"
+                      className="inline-flex h-10 items-center rounded-md bg-[#27AE60] px-3 text-[12px] font-semibold text-white"
+                    >
+                      Join as a provider
+                    </Link>
+                  </div>
                 ) : !isUserLoading && !isBuilder && (
                   <Link
                     href="/postproperty"
@@ -768,32 +825,41 @@ const Navbar = () => {
 
               {/* RIGHT - desktop */}
               <div className="ml-auto hidden md:flex items-center gap-4 lg:gap-6 text-[#1A1A1A] shrink-0">
-                {!isServiceProviderPage && <>
-                  {isUserLoading ? (
-                    <UserGreetingSkeleton />
-                  ) : !isAuthenticated ? (
-                    <button
-                      onClick={openLoginDialog}
-                      className="text-sm text-gray-700 hover:text-gray-900 transition-colors cursor-pointer"
-                    >
-                      Login
-                    </button>
-                  ) : (
-                    <div className="w-[210px]">
-                      <UserGreeting user={user} />
-                    </div>
-                  )}
-                </>}
+                {providerAuth ? (
+                  <div className="w-[210px]">
+                    <ProviderGreeting auth={providerAuth} />
+                  </div>
+                ) : isServiceProviderPage ? (
+                  <button
+                    type="button"
+                    onClick={() => setProviderLoginOpen(true)}
+                    className="text-sm font-semibold text-[#1f8f4d] transition-colors hover:text-[#176d39]"
+                  >
+                    Provider login
+                  </button>
+                ) : isUserLoading ? (
+                  <UserGreetingSkeleton />
+                ) : !isAuthenticated ? (
+                  <button
+                    onClick={openLoginDialog}
+                    className="text-sm text-gray-700 hover:text-gray-900 transition-colors cursor-pointer"
+                  >
+                    Login
+                  </button>
+                ) : (
+                  <div className="w-[210px]">
+                    <UserGreeting user={user} />
+                  </div>
+                )}
 
-                {/* CTA - secondary outlined */}
                 {isServiceProviderPage ? (
                   <Link
-                    href="/service-provider#provider-plan"
+                    href="/service-provider/register"
                     className="inline-flex items-center rounded-md bg-[#27AE60] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#218c4c]"
                   >
                     Join as a provider
                   </Link>
-                ) : !isBuilder && (
+                ) : !isBuilder && !providerAuth ? (
                   <Link
                     href="/postproperty"
                     className="btn btn-secondary text-xs sm:text-sm whitespace-nowrap"
@@ -803,7 +869,7 @@ const Navbar = () => {
                       Free
                     </span>
                   </Link>
-                )}
+                ) : null}
               </div>
 
             </div>
@@ -880,7 +946,14 @@ const Navbar = () => {
             </button>
 
             {!isServiceProviderPage && <div className="border-b border-gray-200 bg-gray-50">
-              {isUserLoading ? (
+              {providerAuth ? (
+                <div className="flex items-center gap-3 px-2 py-3 pr-14 bg-gray-50">
+                  <ProviderGreeting
+                    auth={providerAuth}
+                    onClose={() => setMobileOpen(false)}
+                  />
+                </div>
+              ) : isUserLoading ? (
                 <div className="flex items-center gap-3 px-4 py-4 pr-14 bg-gray-50">
                   <UserGreetingSkeleton />
                 </div>
@@ -1086,6 +1159,11 @@ const Navbar = () => {
             onSwitchToLogin={switchToLoginDialog}
           />
         )}
+
+        <ProviderLoginDialog
+          open={providerLoginOpen}
+          onClose={() => setProviderLoginOpen(false)}
+        />
       </header>
       <div
         aria-hidden="true"

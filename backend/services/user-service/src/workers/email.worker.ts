@@ -4,7 +4,7 @@ dotenv.config();
 import { Worker } from "bullmq";
 import { sendEmail } from "../../../../shared/email/email.service";
 import { EmailLog } from "../logs/emailLog.model";
-import { bindRedisErrors, redisConnection } from "../lib/redis.connection";
+import { bindRedisErrors, getRedisConnection } from "../lib/redis.connection";
 import { connectDB } from "../config/db";
 
 interface EmailJobData {
@@ -85,7 +85,7 @@ const startWorker = async () => {
         }
       },
       {
-        connection: redisConnection,
+        connection: getRedisConnection(),
         concurrency: 1,
         // Upstash charges every idle queue poll; use Redis' maximum block wait.
         drainDelay: 10,

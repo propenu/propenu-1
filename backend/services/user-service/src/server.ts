@@ -19,6 +19,7 @@ import whatsappRouter from "./routes/whatsappRoute";
 import conversationFlowRouter from "./routes/conversationFlowRoute";
 import builderAccessRoute from "./routes/builderAccessRoute";
 import builderProfileRoute from "./routes/builderProfileRoute";
+import serviceProviderRoute from "./routes/serviceProviderRoute";
 import { fieldMeetingRoute } from "./routes/fieldMeetingRoute";
 import { cleanupDuplicateLocalities } from "./services/locationService";
 import Role from "./models/roleModel";
@@ -105,6 +106,7 @@ async function start() {
     app.use("/api/users/location", nominatimRoute);
     app.use("/api/users/seeds", seedRolesRoute);
     app.use("/api/users/shortlist", shortlistRoutes);
+    app.use("/api/users/service-providers", serviceProviderRoute);
     app.use("/api/users/builder", builderProfileRoute);
     app.use("/api/users/builder", shortlistRoutes);
     app.use("/api/users/agent", agentRoute);
@@ -122,9 +124,15 @@ async function start() {
     process.env.WHATSAPP_WORKER_EMBEDDED = "1";
     Promise.resolve()
       .then(async () => {
-        const { describeRedisTarget } = require(
+        const { describeRedisTarget, isRedisQueueConfigured } = require(
           "./lib/redis.connection",
         ) as typeof import("./lib/redis.connection");
+        if (!isRedisQueueConfigured()) {
+          console.warn(
+            "Campaign workers skipped: set REDIS_URL or UPSTASH_QUEUE_REDIS_URL to a Redis TCP endpoint. Auth and the rest of the user API stay available.",
+          );
+          return;
+        }
         console.log("🔗 Campaign Redis:", describeRedisTarget());
 
         const { startEmailWorker } = require(
@@ -135,8 +143,8 @@ async function start() {
         ) as typeof import("./workers/whatsapp.worker");
 
         await Promise.all([startEmailWorker(), startWhatsAppWorker()]);
+        console.log("Email and WhatsApp campaign workers started");
       })
-      .then(() => console.log("Email and WhatsApp campaign workers started"))
       .catch((error) => {
         console.error("Campaign workers failed to start:", error);
       });

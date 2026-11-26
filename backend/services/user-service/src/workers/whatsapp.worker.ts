@@ -4,7 +4,7 @@ dotenv.config();
 import { Worker, Job } from "bullmq";
 import { WhatsAppLog } from "../logs/whatsappLog.model";
 import {
-  redisConnection,
+  getRedisConnection,
   describeRedisTarget,
   bindRedisErrors,
 } from "../lib/redis.connection";
@@ -128,7 +128,7 @@ const startWorker = async () => {
         }
       },
       {
-        connection: redisConnection,
+        connection: getRedisConnection(),
         concurrency: 5,
         // Upstash charges every idle queue poll; use Redis' maximum block wait.
         drainDelay: 10,

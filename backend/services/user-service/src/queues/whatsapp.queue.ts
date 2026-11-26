@@ -1,8 +1,8 @@
 import { Queue } from "bullmq";
 import {
   bindRedisErrors,
+  getRedisConnection,
   isRedisQuotaPaused,
-  redisConnection,
 } from "../lib/redis.connection";
 
 /** Per-recipient Meta send */
@@ -67,17 +67,32 @@ export type WhatsAppJobData =
   | WhatsAppCrmFanoutJobData
   | WhatsAppCsvFanoutJobData;
 
-export const whatsappQueue = new Queue<WhatsAppJobData>("whatsapp-queue", {
-  connection: redisConnection,
-  defaultJobOptions: {
-    removeOnComplete: 1000,
-    removeOnFail: 5000,
-    attempts: 3,
-    backoff: { type: "exponential", delay: 5000 },
+let whatsappQueueInstance: Queue<WhatsAppJobData> | undefined;
+
+function createWhatsAppQueue() {
+  if (!whatsappQueueInstance) {
+    whatsappQueueInstance = new Queue<WhatsAppJobData>("whatsapp-queue", {
+      connection: getRedisConnection(),
+      defaultJobOptions: {
+        removeOnComplete: 1000,
+        removeOnFail: 5000,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5000 },
+      },
+    });
+    bindRedisErrors(whatsappQueueInstance);
+  }
+  return whatsappQueueInstance;
+}
+
+/** Lazy so importing this module does not crash the API when queue Redis is unset. */
+export const whatsappQueue = new Proxy({} as Queue<WhatsAppJobData>, {
+  get(_target, prop) {
+    const queue = createWhatsAppQueue();
+    const value = Reflect.get(queue, prop, queue);
+    return typeof value === "function" ? value.bind(queue) : value;
   },
 });
-
-bindRedisErrors(whatsappQueue);
 
 /**
  * With maxRetriesPerRequest: null, queue.add waits forever while Redis is

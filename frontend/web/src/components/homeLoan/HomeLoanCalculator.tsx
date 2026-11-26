@@ -36,34 +36,37 @@ export default function HomeLoanCalculator({
   // -------------------------------------------------------------
   // Tab 1: Eligibility State
   // -------------------------------------------------------------
-  const [monthlyIncome, setMonthlyIncome] = useState<number>(100000); // Net monthly income
-  const [existingEmis, setExistingEmis] = useState<number>(10000); // Existing EMIs
-  const [eligibilityTenure, setEligibilityTenure] = useState<number>(20); // Years
-  const [eligibilityRate, setEligibilityRate] = useState<number>(8.5); // % p.a.
+  const [monthlyIncome, setMonthlyIncome] = useState<number | "">("");
+  const [existingEmis, setExistingEmis] = useState<number | "">("");
+  const [eligibilityTenure, setEligibilityTenure] = useState<number | "">("");
+  const [eligibilityRate, setEligibilityRate] = useState<number | "">("");
 
   // -------------------------------------------------------------
   // Tab 2: EMI Calculator State
   // -------------------------------------------------------------
-  const [loanAmount, setLoanAmount] = useState<number>(EMI_LOAN_AMOUNT_MIN); // Loan amount in INR
-  const [emiRate, setEmiRate] = useState<number>(7); // % p.a.
-  const [emiTenure, setEmiTenure] = useState<number>(10); // Years
+  const [loanAmount, setLoanAmount] = useState<number | "">("");
+  const [emiRate, setEmiRate] = useState<number | "">("");
+  const [emiTenure, setEmiTenure] = useState<number | "">("");
 
   // -------------------------------------------------------------
   // Eligibility Calculations
   // Standard banking FOIR (Fixed Obligation to Income Ratio) = 50%
   // -------------------------------------------------------------
   const { maxEligibleLoan, eligibleMonthlyEmi } = useMemo(() => {
-    // 50% - 60% FOIR benchmark on monthly income
-    const foirRatio = monthlyIncome > 100000 ? 0.6 : 0.5;
-    const maxAllowedEmi = monthlyIncome * foirRatio;
-    const availableEmi = Math.max(0, maxAllowedEmi - existingEmis);
+    const income = monthlyIncome === "" ? 0 : monthlyIncome;
+    const emis = existingEmis === "" ? 0 : existingEmis;
+    const tenure = eligibilityTenure === "" ? 0 : eligibilityTenure;
+    const rate = eligibilityRate === "" ? 0 : eligibilityRate;
+    const foirRatio = income > 100000 ? 0.6 : 0.5;
+    const maxAllowedEmi = income * foirRatio;
+    const availableEmi = Math.max(0, maxAllowedEmi - emis);
 
-    if (availableEmi <= 0 || eligibilityTenure <= 0 || eligibilityRate <= 0) {
+    if (income <= 0 || availableEmi <= 0 || tenure <= 0 || rate <= 0) {
       return { maxEligibleLoan: 0, eligibleMonthlyEmi: 0 };
     }
 
-    const r = eligibilityRate / 12 / 100;
-    const n = eligibilityTenure * 12;
+    const r = rate / 12 / 100;
+    const n = tenure * 12;
 
     // Present Value of annuity formula:
     // P = E * [ (1+r)^n - 1 ] / [ r * (1+r)^n ]
@@ -79,7 +82,7 @@ export default function HomeLoanCalculator({
   // EMI Calculator Calculations
   // -------------------------------------------------------------
   const { calculatedEmi, totalInterest, totalPayment } = useMemo(() => {
-    if (loanAmount <= 0 || emiTenure <= 0 || emiRate <= 0) {
+    if (loanAmount === "" || emiTenure === "" || emiRate === "" || loanAmount <= 0 || emiTenure <= 0 || emiRate <= 0) {
       return { calculatedEmi: 0, totalInterest: 0, totalPayment: 0 };
     }
 
@@ -101,17 +104,19 @@ export default function HomeLoanCalculator({
     };
   }, [loanAmount, emiTenure, emiRate]);
 
-  // Donut chart calculations
+  const emiReady = loanAmount !== "" && emiRate !== "" && emiTenure !== "";
+  const eligibilityReady =
+    monthlyIncome !== "" && eligibilityTenure !== "" && eligibilityRate !== "";
   const donutRadius = 66;
   const donutCircumference = 2 * Math.PI * donutRadius;
   const principalRatio =
-    totalPayment > 0 ? Math.min(1, Math.max(0, loanAmount / totalPayment)) : 0.5;
+    emiReady && totalPayment > 0
+      ? Math.min(1, Math.max(0, Number(loanAmount) / totalPayment))
+      : 0;
   const principalDasharray = `${principalRatio * donutCircumference} ${donutCircumference}`;
 
-  // Helper for Indian Currency formatting
-  const formatINR = (val: number) => {
-    return val.toLocaleString("en-IN");
-  };
+  const formatINR = (val: number) => val.toLocaleString("en-IN");
+  const money = (value: number) => (value > 0 ? `₹ ${formatINR(value)}` : "—");
 
   // Helper for slider fill percentage with brand primary color
   const getTrackBackground = (value: number, min: number, max: number) => {
@@ -179,11 +184,12 @@ export default function HomeLoanCalculator({
                           id="monthly-income"
                           type="text"
                           inputMode="numeric"
-                          value={formatINR(monthlyIncome)}
+                          value={monthlyIncome === "" ? "" : formatINR(monthlyIncome)}
                           onChange={(e) => {
-                            const val = Number(e.target.value.replace(/[^0-9]/g, ""));
-                            setMonthlyIncome(Math.min(val, 10000000));
+                            const raw = e.target.value.replace(/[^0-9]/g, "");
+                            setMonthlyIncome(raw ? Math.min(Number(raw), 10000000) : "");
                           }}
+                          placeholder="0"
                           className="w-24 sm:w-28 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
                       </div>
@@ -193,10 +199,10 @@ export default function HomeLoanCalculator({
                       min={10000}
                       max={500000}
                       step={5000}
-                      value={monthlyIncome}
+                      value={monthlyIncome === "" ? 10000 : monthlyIncome}
                       onChange={(e) => setMonthlyIncome(Number(e.target.value))}
                       style={{
-                        background: getTrackBackground(monthlyIncome, 10000, 500000),
+                        background: getTrackBackground(monthlyIncome === "" ? 10000 : monthlyIncome, 10000, 500000),
                       }}
                       className="calculator-slider"
                     />
@@ -221,11 +227,12 @@ export default function HomeLoanCalculator({
                           id="existing-emis"
                           type="text"
                           inputMode="numeric"
-                          value={formatINR(existingEmis)}
+                          value={existingEmis === "" ? "" : formatINR(existingEmis)}
                           onChange={(e) => {
-                            const val = Number(e.target.value.replace(/[^0-9]/g, ""));
-                            setExistingEmis(Math.min(val, 10000000));
+                            const raw = e.target.value.replace(/[^0-9]/g, "");
+                            setExistingEmis(raw ? Math.min(Number(raw), 10000000) : "");
                           }}
+                          placeholder="0"
                           className="w-24 sm:w-28 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
                       </div>
@@ -235,10 +242,10 @@ export default function HomeLoanCalculator({
                       min={0}
                       max={500000}
                       step={2500}
-                      value={existingEmis}
+                      value={existingEmis === "" ? 0 : existingEmis}
                       onChange={(e) => setExistingEmis(Number(e.target.value))}
                       style={{
-                        background: getTrackBackground(existingEmis, 0, 500000),
+                        background: getTrackBackground(existingEmis === "" ? 0 : existingEmis, 0, 500000),
                       }}
                       className="calculator-slider"
                     />
@@ -264,9 +271,14 @@ export default function HomeLoanCalculator({
                           min={1}
                           max={30}
                           value={eligibilityTenure}
+                          placeholder="0"
                           onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setEligibilityTenure(Math.min(30, Math.max(1, val || 1)));
+                            const raw = e.target.value;
+                            if (!raw) {
+                              setEligibilityTenure("");
+                              return;
+                            }
+                            setEligibilityTenure(Math.min(30, Math.max(0, Number(raw))));
                           }}
                           className="w-10 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
@@ -278,10 +290,10 @@ export default function HomeLoanCalculator({
                       min={1}
                       max={30}
                       step={1}
-                      value={eligibilityTenure}
+                      value={eligibilityTenure === "" ? 1 : eligibilityTenure}
                       onChange={(e) => setEligibilityTenure(Number(e.target.value))}
                       style={{
-                        background: getTrackBackground(eligibilityTenure, 1, 30),
+                        background: getTrackBackground(eligibilityTenure === "" ? 1 : eligibilityTenure, 1, 30),
                       }}
                       className="calculator-slider"
                     />
@@ -308,9 +320,14 @@ export default function HomeLoanCalculator({
                           min={5}
                           max={15}
                           value={eligibilityRate}
+                          placeholder="0"
                           onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setEligibilityRate(Math.min(15, Math.max(5, val || 5)));
+                            const raw = e.target.value;
+                            if (!raw) {
+                              setEligibilityRate("");
+                              return;
+                            }
+                            setEligibilityRate(Math.min(15, Math.max(0, Number(raw))));
                           }}
                           className="w-12 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
@@ -322,10 +339,10 @@ export default function HomeLoanCalculator({
                       min={5}
                       max={15}
                       step={0.1}
-                      value={eligibilityRate}
+                      value={eligibilityRate === "" ? 5 : eligibilityRate}
                       onChange={(e) => setEligibilityRate(Number(e.target.value))}
                       style={{
-                        background: getTrackBackground(eligibilityRate, 5, 15),
+                        background: getTrackBackground(eligibilityRate === "" ? 5 : eligibilityRate, 5, 15),
                       }}
                       className="calculator-slider"
                     />
@@ -352,16 +369,12 @@ export default function HomeLoanCalculator({
                           id="loan-amount"
                           type="text"
                           inputMode="numeric"
-                          value={formatINR(loanAmount)}
+                          value={loanAmount === "" ? "" : formatINR(loanAmount)}
                           onChange={(e) => {
-                            const val = Number(e.target.value.replace(/[^0-9]/g, ""));
-                            setLoanAmount(
-                              Math.min(
-                                EMI_LOAN_AMOUNT_MAX,
-                                Math.max(EMI_LOAN_AMOUNT_MIN, val || EMI_LOAN_AMOUNT_MIN),
-                              ),
-                            );
+                            const raw = e.target.value.replace(/[^0-9]/g, "");
+                            setLoanAmount(raw ? Math.min(EMI_LOAN_AMOUNT_MAX, Number(raw)) : "");
                           }}
+                          placeholder="0"
                           className="w-24 sm:w-28 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
                       </div>
@@ -371,11 +384,11 @@ export default function HomeLoanCalculator({
                       min={EMI_LOAN_AMOUNT_MIN}
                       max={EMI_LOAN_AMOUNT_MAX}
                       step={EMI_LOAN_AMOUNT_STEP}
-                      value={loanAmount}
+                      value={loanAmount === "" ? EMI_LOAN_AMOUNT_MIN : loanAmount}
                       onChange={(e) => setLoanAmount(Number(e.target.value))}
                       style={{
                         background: getTrackBackground(
-                          loanAmount,
+                          loanAmount === "" ? EMI_LOAN_AMOUNT_MIN : loanAmount,
                           EMI_LOAN_AMOUNT_MIN,
                           EMI_LOAN_AMOUNT_MAX,
                         ),
@@ -405,9 +418,14 @@ export default function HomeLoanCalculator({
                           min={5}
                           max={22}
                           value={emiRate}
+                          placeholder="0"
                           onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setEmiRate(Math.min(22, Math.max(5, val || 5)));
+                            const raw = e.target.value;
+                            if (!raw) {
+                              setEmiRate("");
+                              return;
+                            }
+                            setEmiRate(Math.min(22, Math.max(0, Number(raw))));
                           }}
                           className="w-12 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
@@ -419,10 +437,10 @@ export default function HomeLoanCalculator({
                       min={5}
                       max={22}
                       step={0.1}
-                      value={emiRate}
+                      value={emiRate === "" ? 5 : emiRate}
                       onChange={(e) => setEmiRate(Number(e.target.value))}
                       style={{
-                        background: getTrackBackground(emiRate, 5, 22),
+                        background: getTrackBackground(emiRate === "" ? 5 : emiRate, 5, 22),
                       }}
                       className="calculator-slider"
                     />
@@ -448,9 +466,14 @@ export default function HomeLoanCalculator({
                           min={1}
                           max={30}
                           value={emiTenure}
+                          placeholder="0"
                           onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setEmiTenure(Math.min(30, Math.max(1, val || 1)));
+                            const raw = e.target.value;
+                            if (!raw) {
+                              setEmiTenure("");
+                              return;
+                            }
+                            setEmiTenure(Math.min(30, Math.max(0, Number(raw))));
                           }}
                           className="w-10 text-right font-semibold text-gray-900 text-sm sm:text-base bg-transparent outline-none"
                         />
@@ -462,10 +485,10 @@ export default function HomeLoanCalculator({
                       min={1}
                       max={30}
                       step={1}
-                      value={emiTenure}
+                      value={emiTenure === "" ? 1 : emiTenure}
                       onChange={(e) => setEmiTenure(Number(e.target.value))}
                       style={{
-                        background: getTrackBackground(emiTenure, 1, 30),
+                        background: getTrackBackground(emiTenure === "" ? 1 : emiTenure, 1, 30),
                       }}
                       className="calculator-slider"
                     />
@@ -481,7 +504,7 @@ export default function HomeLoanCalculator({
                       Your EMI
                     </span>
                     <span className="text-2xl sm:text-3xl font-bold text-[#27AE60] ml-3 tracking-tight">
-                      ₹ {formatINR(calculatedEmi)}
+                      {emiReady ? money(calculatedEmi) : "—"}
                     </span>
                   </div>
                 </>
@@ -506,7 +529,7 @@ export default function HomeLoanCalculator({
                           Your Home Loan Eligibility
                         </h3>
                         <div className="mt-2 text-3xl sm:text-4xl lg:text-[40px] font-semibold text-[#27AE60] tracking-tight">
-                          ₹ {formatINR(maxEligibleLoan)}
+                          {eligibilityReady ? money(maxEligibleLoan) : "—"}
                         </div>
                       </div>
 
@@ -516,14 +539,16 @@ export default function HomeLoanCalculator({
                           Your Home Loan EMI will be
                         </h3>
                         <div className="mt-2 flex items-baseline gap-1 text-3xl sm:text-4xl font-semibold text-[#27AE60] tracking-tight">
-                          <span>₹ {formatINR(eligibleMonthlyEmi)}</span>
+                          <span>{eligibilityReady ? money(eligibleMonthlyEmi) : "—"}</span>
                           <span className="text-sm sm:text-base font-medium text-[#27AE60]/85">
                             /monthly
                           </span>
                         </div>
                       </div>
 
-                      {existingEmis > monthlyIncome * 0.6 && (
+                      {monthlyIncome !== "" &&
+                        existingEmis !== "" &&
+                        existingEmis > monthlyIncome * 0.6 && (
                         <p className="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-lg border border-amber-200/60">
                           Notice: Existing EMIs exceed typical debt-to-income limits. Consider lowering existing debt to increase loan eligibility.
                         </p>
@@ -567,7 +592,7 @@ export default function HomeLoanCalculator({
                             Total Amount Payable
                           </span>
                           <span className="text-sm sm:text-base font-semibold text-gray-900 mt-1 tracking-tight">
-                            ₹ {formatINR(totalPayment)}
+                            {emiReady ? money(totalPayment) : "—"}
                           </span>
                         </div>
                       </div>
@@ -582,7 +607,7 @@ export default function HomeLoanCalculator({
                             </span>
                           </div>
                           <p className="text-base sm:text-lg font-semibold text-gray-900 mt-1">
-                            ₹ {formatINR(loanAmount)}
+                            {emiReady ? money(Number(loanAmount)) : "—"}
                           </p>
                         </div>
                         <div className="flex flex-col items-center justify-center">
@@ -593,7 +618,7 @@ export default function HomeLoanCalculator({
                             </span>
                           </div>
                           <p className="text-base sm:text-lg font-semibold text-gray-900 mt-1">
-                            ₹ {formatINR(totalInterest)}
+                            {emiReady ? money(totalInterest) : "—"}
                           </p>
                         </div>
                       </div>
@@ -652,18 +677,18 @@ export default function HomeLoanCalculator({
           calculator: activeTab === "eligibility"
             ? {
                 type: "eligibility",
-                monthlyIncome,
-                existingEmis,
-                tenureYears: eligibilityTenure,
-                interestRate: eligibilityRate,
+                monthlyIncome: monthlyIncome === "" ? 0 : monthlyIncome,
+                existingEmis: existingEmis === "" ? 0 : existingEmis,
+                tenureYears: eligibilityTenure === "" ? 0 : eligibilityTenure,
+                interestRate: eligibilityRate === "" ? 0 : eligibilityRate,
                 maxEligibleLoan,
                 eligibleMonthlyEmi,
               }
             : {
                 type: "emi",
-                loanAmount,
-                interestRate: emiRate,
-                tenureYears: emiTenure,
+                loanAmount: loanAmount === "" ? 0 : loanAmount,
+                interestRate: emiRate === "" ? 0 : emiRate,
+                tenureYears: emiTenure === "" ? 0 : emiTenure,
                 calculatedEmi,
                 totalInterest,
                 totalPayment,

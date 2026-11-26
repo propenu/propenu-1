@@ -1,7 +1,7 @@
 // src/lib/queue/email.queue.ts
 
 import { Queue } from "bullmq";
-import { bindRedisErrors, redisConnection } from "../lib/redis.connection";
+import { bindRedisErrors, getRedisConnection } from "../lib/redis.connection";
 
 export interface EmailJobData {
   to: string;
@@ -12,8 +12,23 @@ export interface EmailJobData {
   campaignId?: string; // ✅ add this
 }
 
-export const emailQueue = new Queue<EmailJobData>("email-queue", {
-  connection: redisConnection,
-});
+let emailQueueInstance: Queue<EmailJobData> | undefined;
 
-bindRedisErrors(emailQueue);
+function createEmailQueue() {
+  if (!emailQueueInstance) {
+    emailQueueInstance = new Queue<EmailJobData>("email-queue", {
+      connection: getRedisConnection(),
+    });
+    bindRedisErrors(emailQueueInstance);
+  }
+  return emailQueueInstance;
+}
+
+/** Lazy so importing this module does not crash the API when queue Redis is unset. */
+export const emailQueue = new Proxy({} as Queue<EmailJobData>, {
+  get(_target, prop) {
+    const queue = createEmailQueue();
+    const value = Reflect.get(queue, prop, queue);
+    return typeof value === "function" ? value.bind(queue) : value;
+  },
+});

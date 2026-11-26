@@ -4,7 +4,6 @@ module.exports = {
       name: 'gateway',
       cwd: __dirname + '/gateway',
       script: 'dist/server.js',
-      instances: 'max',
       instances: 1,
       exec_mode: 'cluster'
     },

@@ -166,8 +166,11 @@ app.get("/health", async (_req: Request, res: Response) => {
   let aiReachable = false;
 
   try {
-    const aiResponse = await fetch(`${AI_SERVICE_URL}/health`);
+    const aiResponse = await fetch(`${AI_SERVICE_URL}/health`, {
+      signal: AbortSignal.timeout(2000),
+    });
     aiReachable = aiResponse.ok;
+    await aiResponse.body?.cancel();
   } catch {
     aiReachable = false;
   }

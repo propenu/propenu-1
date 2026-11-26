@@ -378,7 +378,13 @@ export default async function Page({ params }: PageProps) {
                     </div>
                   )}
                   {blog.url && getVideoEmbedUrl(blog.url) && (
-                    <div className="mt-4 aspect-video w-full bg-black">
+                    <div
+                      className={`mt-4 bg-black ${
+                        blog.videoFormat === "short"
+                          ? "mx-auto aspect-[9/16] w-full max-w-sm"
+                          : "aspect-video w-full"
+                      }`}
+                    >
                       <iframe
                         src={getVideoEmbedUrl(blog.url)!}
                         title={blog.videoTitle || blog.title}
@@ -391,7 +397,11 @@ export default async function Page({ params }: PageProps) {
                   )}
                   {blog.url && isDirectVideoUrl(blog.url) && (
                     <video
-                      className="mt-4 aspect-video w-full bg-black"
+                      className={`mt-4 bg-black ${
+                        blog.videoFormat === "short"
+                          ? "mx-auto aspect-[9/16] w-full max-w-sm"
+                          : "aspect-video w-full"
+                      }`}
                       src={blog.url}
                       controls
                       preload="metadata"

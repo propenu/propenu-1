@@ -106,25 +106,26 @@ export default function HomeLoanHero({ bannerSlot }: HomeLoanHeroProps) {
             </div>
           </div>
 
-          {/* Right Column: Banner */}
           <div className="flex w-full items-center justify-center lg:col-span-7">
-            {bannerSlot ? (
-              bannerSlot
-            ) : (
-              <div className="relative -mt-1 h-[220px] w-full max-w-[680px] sm:mt-0 sm:h-[360px] sm:max-w-[720px] md:h-[430px] lg:h-[430px] lg:max-w-none xl:h-[466px] 2xl:h-[500px]">
-                <Image
-                  src="/home-loan/loan_banner.png"
-                  alt="Home loan planning illustration"
-                  fill
-                  priority
-                  sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="object-contain"
-                />
-              </div>
-            )}
+            {bannerSlot ?? <HeroBanner />}
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function HeroBanner() {
+  return (
+    <div className="relative -mt-1 h-[220px] w-full max-w-[680px] sm:mt-0 sm:h-[360px] sm:max-w-[720px] md:h-[430px] lg:h-[430px] lg:max-w-none xl:h-[466px] 2xl:h-[500px]">
+      <Image
+        src="/home-loan/loan_banner.png"
+        alt="Home loan planning illustration"
+        fill
+        priority
+        sizes="(min-width: 1024px) 58vw, 100vw"
+        className="object-contain"
+      />
+    </div>
   );
 }

@@ -16,12 +16,6 @@ import Agricultural from "../../../services/user-service/src/models/agricultural
 import { WhatsAppLog } from "../../../services/user-service/src/logs/whatsappLog.model";
 import { WhatsAppCampaignRun } from "../../../services/user-service/src/logs/whatsappCampaignRun.model";
 
-const TOKEN =
-  "EAAXhIccvVfgBQvEc8BR5zh8DSyeEfvY9ZCoQHrIG7a8zRBHkN2kfKuUHujlpo31J1oZBfwCNM9DlXpXhQuoubdcAhLmhahYj2LdgQ8iTYytWMK6HMghwHZCxaNSLEhZBrvD3r9ZA6ZCRnJmStnLhoflMLt2szXvyW3fmC507UKfLFX3RCvSbFpAjYut2Avw1rQUgZDZD";
-const BUSINESS_ID = "1519313212465013";
-const PHONE_ID = "935750846293139";
-
-
 
 export interface WhatsAppCarouselCardInput {
   imageUrl: string;
@@ -48,9 +42,9 @@ interface SendWhatsAppInput {
 
 function resolveMetaAuth() {
   return {
-    token: process.env.WHATSAPP_TOKEN || TOKEN,
-    phoneId: process.env.WHATSAPP_PHONE_NUMBER_ID || PHONE_ID,
-    businessId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || BUSINESS_ID,
+    token: process.env.WHATSAPP_TOKEN || "",
+    phoneId: process.env.WHATSAPP_PHONE_NUMBER_ID || "",
+    businessId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || "",
     apiVersion: process.env.WHATSAPP_API_VERSION || "v19.0",
   };
 }

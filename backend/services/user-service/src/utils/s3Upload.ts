@@ -4,10 +4,12 @@ export const uploadToS3 = async ({
   buffer,
   key,
   mimetype,
+  allowPublicRead = true,
 }: {
   buffer: Buffer;
   key: string;
   mimetype: string;
+  allowPublicRead?: boolean;
 }) => {
   const bucket = process.env.AWS_S3_BUCKET;
   const region = process.env.AWS_REGION;
@@ -35,7 +37,7 @@ export const uploadToS3 = async ({
 
   // Optional ACL — many buckets use policy instead of object ACL
   if (
-    ["1", "true", "yes"].includes(
+    allowPublicRead && ["1", "true", "yes"].includes(
       String(process.env.AWS_S3_PUBLIC_READ || "")
         .toLowerCase()
         .trim(),

@@ -13,7 +13,6 @@ export type BlogDetail = {
   title: string;
   url?: string;
   videoTitle?: string;
-  videoFormat?: "landscape" | "short";
   videoDescription?: string;
   videoFormat?: "landscape" | "short";
   slug: string;

@@ -140,6 +140,7 @@ export default function BlogsClient({
     getBlogs({
       limit: isPage ? 24 : 8,
       published: true,
+      contentType: "article",
       sortBy: "publishedAt",
       sortOrder: "desc",
       category: activeCategory === "All" ? undefined : activeCategory,

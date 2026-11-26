@@ -61,6 +61,13 @@ const blogSchema = new Schema(
   {
     /* BASIC */
 
+    contentType: {
+      type: String,
+      enum: ["article", "youtube_video"],
+      default: "article",
+      index: true,
+    },
+
     title: {
       type: String,
       required: true,

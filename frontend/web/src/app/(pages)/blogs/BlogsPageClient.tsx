@@ -231,6 +231,7 @@ export default function BlogsPageClient() {
     getBlogs({
       limit: 100,
       published: true,
+      contentType: "article",
       sortBy: "publishedAt",
       sortOrder: "desc",
     })
@@ -262,6 +263,7 @@ export default function BlogsPageClient() {
       limit: pageSize,
       q: query.trim() || undefined,
       published: true,
+      contentType: "article",
       sortBy: "publishedAt",
       sortOrder: "desc",
       category: activeCategory === "All" ? undefined : activeCategory,

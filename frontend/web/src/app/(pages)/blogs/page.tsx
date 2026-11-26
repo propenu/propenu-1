@@ -95,6 +95,7 @@ async function getStructuredDataPosts() {
     const response = await getBlogs({
       limit: 12,
       published: true,
+      contentType: "article",
       sortBy: "publishedAt",
       sortOrder: "desc",
     });

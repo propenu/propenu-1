@@ -46,7 +46,7 @@ export default function PropertyVideoTours() {
   useEffect(() => {
     let active = true;
 
-    getBlogs({ limit: 100, published: true, sortBy: "publishedAt", sortOrder: "desc" })
+    getBlogs({ limit: 100, published: true, contentType: "youtube_video", sortBy: "publishedAt", sortOrder: "desc" })
       .then((response: BlogsResponse) => {
         if (!active) return;
         setVideos((response.items ?? response.data ?? []).filter((blog) => blog.url?.trim()));

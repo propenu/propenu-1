@@ -9,9 +9,11 @@ const url = process.env.NEXT_PUBLIC_API_URL
 
 export type BlogDetail = {
   _id?: string;
+  contentType?: "article" | "youtube_video";
   title: string;
   url?: string;
   videoTitle?: string;
+  videoFormat?: "landscape" | "short";
   videoDescription?: string;
   slug: string;
   excerpt: string;
@@ -71,6 +73,7 @@ export type BlogListParams = {
   tag?: string;
   published?: boolean;
   featured?: boolean;
+  contentType?: "article" | "youtube_video";
   sortBy?: string;
   sortOrder?: "asc" | "desc";
 };

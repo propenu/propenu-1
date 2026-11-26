@@ -29,6 +29,13 @@ export function validateCreateBlog(
     }
   }
 
+  if (body.contentType === "youtube_video" && !isNonEmptyString(body.url)) {
+    issues.push({ path: "url", message: "YouTube URL is required for video entries" });
+  }
+  if (body.contentType && !["article", "youtube_video"].includes(body.contentType)) {
+    issues.push({ path: "contentType", message: "contentType must be article or youtube_video" });
+  }
+
   const authorIssue = validateAuthorIfPresent(body.author);
   if (authorIssue) {
     issues.push({ path: "author", message: authorIssue });
@@ -63,6 +70,13 @@ export function validateUpdateBlog(
 
   if (body.title !== undefined && !isNonEmptyString(body.title)) {
     issues.push({ path: "title", message: "title is required" });
+  }
+
+  if (body.contentType === "youtube_video" && !isNonEmptyString(body.url)) {
+    issues.push({ path: "url", message: "YouTube URL is required for video entries" });
+  }
+  if (body.contentType && !["article", "youtube_video"].includes(body.contentType)) {
+    issues.push({ path: "contentType", message: "contentType must be article or youtube_video" });
   }
 
   const authorIssue = validateAuthorIfPresent(body.author);

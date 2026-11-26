@@ -225,6 +225,7 @@ export type BlogListParams = {
   tag?: string;
   published?: boolean;
   featured?: boolean;
+  contentType?: "article" | "youtube_video";
   sortBy?: string;
   sortOrder?: "asc" | "desc";
 };

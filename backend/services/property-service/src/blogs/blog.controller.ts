@@ -24,7 +24,7 @@ export const createBlog = async (req: Request, res: Response) => {
 
 export const getBlogs = async (req: Request, res: Response) => {
   try {
-    const { page, limit, q, category, tag, published, featured, sortBy, sortOrder } =
+    const { page, limit, q, category, tag, published, featured, contentType, sortBy, sortOrder } =
       req.query;
 
     const options: BlogQueryOptions = {
@@ -36,6 +36,7 @@ export const getBlogs = async (req: Request, res: Response) => {
     if (typeof q === "string") options.q = q;
     if (typeof category === "string") options.category = category;
     if (typeof tag === "string") options.tag = tag;
+    if (contentType === "article" || contentType === "youtube_video") options.contentType = contentType;
     if (typeof sortBy === "string") options.sortBy = sortBy;
 
     const parsedPublished = parseBoolean(published);

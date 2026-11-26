@@ -9,6 +9,7 @@ export type BlogQueryOptions = {
   tag?: string;
   published?: boolean;
   featured?: boolean;
+  contentType?: "article" | "youtube_video";
   sortBy?: string;
   sortOrder?: "asc" | "desc";
 };
@@ -62,6 +63,9 @@ function withPublishDate(payload: Record<string, any>) {
   }
 
   if (next.tags) next.tags = normalizeTags(next.tags);
+  if (next.contentType !== undefined && next.contentType !== "youtube_video") {
+    next.contentType = "article";
+  }
   if (next.metaKeywords) next.metaKeywords = normalizeTags(next.metaKeywords);
 
   const published = coerceBoolean(next.published);
@@ -202,6 +206,21 @@ export const BlogService = {
 
     if (typeof options.featured === "boolean") {
       filter.featured = options.featured;
+    }
+
+    if (options.contentType) {
+      const legacyVideoOnly = {
+        contentType: { $exists: false },
+        url: { $nin: ["", null] },
+        content: { $in: ["", null] },
+        articleSections: { $size: 0 },
+      };
+      filter.$and = [
+        ...(filter.$and || []),
+        options.contentType === "youtube_video"
+          ? { $or: [{ contentType: "youtube_video" }, legacyVideoOnly] }
+          : { $nor: [{ contentType: "youtube_video" }, legacyVideoOnly] },
+      ];
     }
 
     const sortField = options.sortBy && allowedSortFields.has(options.sortBy)

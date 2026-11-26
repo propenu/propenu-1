@@ -223,9 +223,12 @@ export const BlogService = {
     if (options.contentType) {
       const legacyVideoOnly = {
         contentType: { $exists: false },
-        url: { $nin: ["", null] },
+        url: { $regex: /\S/ },
         content: { $in: ["", null] },
-        articleSections: { $size: 0 },
+        $or: [
+          { articleSections: { $size: 0 } },
+          { articleSections: null },
+        ],
       };
       filter.$and = [
         ...(filter.$and || []),

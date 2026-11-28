@@ -8,6 +8,7 @@ import {
   FiClock,
   FiEye,
   FiHeart,
+  FiPlay,
   FiShare2,
 } from "react-icons/fi";
 import {
@@ -72,6 +73,12 @@ function getVideoEmbedUrl(value?: string) {
   }
 
   return null;
+}
+
+function getVideoThumbnail(value?: string) {
+  const embedUrl = getVideoEmbedUrl(value);
+  const videoId = embedUrl?.match(/youtube-nocookie\.com\/embed\/([^/?]+)/)?.[1];
+  return videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : undefined;
 }
 
 function isDirectVideoUrl(value?: string) {
@@ -149,6 +156,8 @@ function InfoItem({
 }
 
 function PopularArticleCard({ article }: { article: BlogPreview }) {
+  const isVideo = article.contentType === "youtube_video";
+  const thumbnail = isVideo ? getVideoThumbnail(article.url) : undefined;
   return (
     <Link
       href={`/blogs/${article.slug}`}
@@ -156,12 +165,14 @@ function PopularArticleCard({ article }: { article: BlogPreview }) {
     >
       <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-md bg-gray-100">
         <Image
-          src={article.featuredImage || fallbackImage}
+          src={thumbnail || article.featuredImage || fallbackImage}
           alt={article.imageAlt || article.title}
           fill
           sizes="80px"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
+          unoptimized={Boolean(thumbnail)}
         />
+        {isVideo && <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-white"><FiPlay size={18} fill="currentColor" /></span>}
       </div>
       <div className="min-w-0">
         {article.category && (
@@ -172,13 +183,15 @@ function PopularArticleCard({ article }: { article: BlogPreview }) {
         <h3 className="mt-1 line-clamp-2 text-sm font-semibold leading-5 text-gray-950 transition group-hover:text-[#26ad5f]">
           {article.title}
         </h3>
-        <p className="mt-1 text-xs text-gray-400">5 min read</p>
+        {!isVideo && <p className="mt-1 text-xs text-gray-400">{article.readTime ?? 5} min read</p>}
       </div>
     </Link>
   );
 }
 
 function RecentArticleCard({ article }: { article: BlogPreview }) {
+  const isVideo = article.contentType === "youtube_video";
+  const thumbnail = isVideo ? getVideoThumbnail(article.url) : undefined;
   return (
     <Link
       href={`/blogs/${article.slug}`}
@@ -186,12 +199,14 @@ function RecentArticleCard({ article }: { article: BlogPreview }) {
     >
       <div className="relative aspect-video bg-gray-100">
         <Image
-          src={article.featuredImage || fallbackImage}
+          src={thumbnail || article.featuredImage || fallbackImage}
           alt={article.imageAlt || article.title}
           fill
           sizes="(max-width: 768px) 100vw, 260px"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
+          unoptimized={Boolean(thumbnail)}
         />
+        {isVideo && <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-white"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/65"><FiPlay size={20} fill="currentColor" /></span></span>}
       </div>
 
       <div className="p-4">
@@ -269,8 +284,17 @@ export default async function Page({ params }: PageProps) {
     notFound();
   }
 
+  const hasArticleBody = Boolean(
+    blog.content?.trim() ||
+      blog.articleSections?.some((section) => section.content?.trim()),
+  );
+  const isVideoPost =
+    blog.contentType === "youtube_video" || (Boolean(blog.url?.trim()) && !hasArticleBody);
+
   try {
-    const articleLists = await getBlogArticleLists();
+    const articleLists = await getBlogArticleLists(
+      isVideoPost ? "youtube_video" : "article",
+    );
 
     recentArticles = articleLists.recentArticles.filter(
       (article) => article.slug !== slugs,
@@ -283,7 +307,6 @@ export default async function Page({ params }: PageProps) {
   }
 
   const shortPublishedDate = formatShortDate(blog.publishedAt ?? blog.createdAt);
-  const isVideoPost = blog.contentType === "youtube_video";
   const structuredData = buildBlogPostingStructuredData({
     title: blog.title,
     description: blog.metaDescription || blog.excerpt,
@@ -513,7 +536,7 @@ export default async function Page({ params }: PageProps) {
               {recentArticles.length > 0 && (
                 <section className="mt-12">
                   <h2 className="text-xl font-semibold text-gray-950 sm:text-2xl">
-                    Recent Articles
+                    {isVideoPost ? "Recent Videos" : "Recent Articles"}
                   </h2>
 
                   <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -593,7 +616,7 @@ export default async function Page({ params }: PageProps) {
             {popularArticles.length > 0 && (
               <div className="border-t border-gray-200 pt-5">
                 <h2 className="text-sm font-semibold text-gray-950">
-                  Popular Articles
+                  {isVideoPost ? "Popular Videos" : "Popular Articles"}
                 </h2>
 
                 <div className="mt-4 space-y-3">

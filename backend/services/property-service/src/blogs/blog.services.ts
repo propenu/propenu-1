@@ -176,7 +176,7 @@ async function ensureUniqueSlug(slug: string, excludeId?: string) {
 
 const sidebarArticleLimit = 5;
 const articlePreviewFields =
-  "title slug featuredImage imageAlt category views likes shares";
+  "contentType title slug url featuredImage imageAlt category readTime publishedAt createdAt views likes shares";
 
 export const BlogService = {
   async createBlog(payload: Record<string, any>) {
@@ -264,8 +264,14 @@ export const BlogService = {
 
     return {
       items,
-      recentArticles,
-      popularArticles,
+      recentArticles: recentArticles.map((item) => ({
+        ...item,
+        contentType: options.contentType ?? item.contentType ?? "article",
+      })),
+      popularArticles: popularArticles.map((item) => ({
+        ...item,
+        contentType: options.contentType ?? item.contentType ?? "article",
+      })),
       total,
       page,
       limit,

@@ -50,9 +50,11 @@ export type BlogDetail = {
 
 export type BlogPreview = {
   _id?: string;
+  contentType?: "article" | "youtube_video";
   title: string;
   slug: string;
   featuredImage?: string;
+  url?: string;
   imageAlt?: string;
   category?: string;
   excerpt?: string;
@@ -125,8 +127,9 @@ export async function getBlogBySlug({ slug }: { slug: string }) {
   return json.data as BlogDetail;
 }
 
-export async function getBlogArticleLists() {
-  const res = await fetch(`${url}/api/properties/blogs?published=true&limit=1`, {
+export async function getBlogArticleLists(contentType: "article" | "youtube_video" = "article") {
+  const query = new URLSearchParams({ published: "true", limit: "1", contentType });
+  const res = await fetch(`${url}/api/properties/blogs?${query.toString()}`, {
     next: { revalidate: 10 },
   });
 

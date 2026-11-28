@@ -283,6 +283,7 @@ export default async function Page({ params }: PageProps) {
   }
 
   const shortPublishedDate = formatShortDate(blog.publishedAt ?? blog.createdAt);
+  const isVideoPost = blog.contentType === "youtube_video";
   const structuredData = buildBlogPostingStructuredData({
     title: blog.title,
     description: blog.metaDescription || blog.excerpt,
@@ -324,10 +325,12 @@ export default async function Page({ params }: PageProps) {
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <InfoItem
-                  icon={<FiClock size={14} />}
-                  label={`${blog.readTime ?? 5} min read`}
-                />
+                {!isVideoPost && (
+                  <InfoItem
+                    icon={<FiClock size={14} />}
+                    label={`${blog.readTime ?? 5} min read`}
+                  />
+                )}
                 {shortPublishedDate && (
                   <InfoItem
                     icon={<FiCalendar size={14} />}
@@ -346,7 +349,7 @@ export default async function Page({ params }: PageProps) {
 
             {/* Hero frame matches admin upload spec 1600×770 (aspect 16/7.7).
                 object-contain avoids cutting banner edges; correct uploads fill the box. */}
-            <div className="relative mt-5 aspect-[16/7.7] w-full overflow-hidden rounded-xl bg-[#eef6f1]">
+            {!isVideoPost && <div className="relative mt-5 aspect-[16/7.7] w-full overflow-hidden rounded-xl bg-[#eef6f1]">
               <Image
                 src={blog.featuredImage || fallbackImage}
                 alt={blog.imageAlt || blog.title}
@@ -355,22 +358,22 @@ export default async function Page({ params }: PageProps) {
                 sizes="(max-width: 1024px) 100vw, 850px"
                 className="object-contain"
               />
-            </div>
+            </div>}
 
   
 
-            {blog.excerpt && (
+            {!isVideoPost && blog.excerpt && (
               <div className="mt-6">
                 <ContentBlock content={blog.excerpt} />
               </div>
             )}
 
-            <div className="mt-6">
-              <ContentBlock content={blog.content} />
+            <div className={isVideoPost ? "mt-5" : "mt-6"}>
+              {!isVideoPost && <ContentBlock content={blog.content} />}
 
               {(blog.url || blog.videoTitle || blog.videoDescription) && (
-                <section className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                  {blog.videoTitle && (
+                <section className={`${isVideoPost ? "" : "mt-8"} overflow-hidden rounded-2xl border border-gray-200 bg-white`}>
+                  {blog.videoTitle && blog.videoTitle !== blog.title && (
                     <div className="px-5 pt-5 sm:px-6 sm:pt-6">
                       <h2 className="text-xl font-semibold text-gray-950 sm:text-2xl">
                         {blog.videoTitle}
@@ -429,7 +432,7 @@ export default async function Page({ params }: PageProps) {
                 </section>
               )}
 
-              {blog.articleSections?.map((section, index) => (
+              {!isVideoPost && blog.articleSections?.map((section, index) => (
                 <section
                   key={`${section.heading}-${section.content}`}
                   id={
@@ -449,7 +452,7 @@ export default async function Page({ params }: PageProps) {
                 </section>
               ))}
 
-              {blog.faqs && blog.faqs.length > 0 && (
+              {!isVideoPost && blog.faqs && blog.faqs.length > 0 && (
                 <section className="mt-12">
                   <h2 className="text-xl font-semibold text-gray-950 sm:text-2xl">
                     Frequently Asked Questions
@@ -476,7 +479,7 @@ export default async function Page({ params }: PageProps) {
                 </section>
               )}
 
-              {blog.author && (
+              {!isVideoPost && blog.author && (
                 <section className="mt-12 rounded-lg border border-gray-200 bg-white p-5">
                   <p className="mb-3 text-xs font-semibold uppercase text-[#26ad5f]">
                     Written by

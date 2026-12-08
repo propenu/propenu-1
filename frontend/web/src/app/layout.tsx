@@ -12,7 +12,10 @@ const ENABLE_GTM = process.env.NODE_ENV === "production";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "Propenu",
-  title: "Propenu | Smart, Trusted & Verified Real Estate Platform",
+  title: {
+    default: "Propenu | Smart, Trusted & Verified Real Estate Platform",
+    template: "%s",
+  },
   description:
     "Post your property on Propenu and sell smarter. Verified listings, genuine buyers, and a completely spam-free experience.",
   keywords: [
@@ -27,7 +30,6 @@ export const metadata: Metadata = {
     title: "Propenu | Smart, Trusted & Verified Real Estate Platform",
     description:
       "Post your property on Propenu and sell smarter. Verified listings, genuine buyers, and a completely spam-free experience.",
-    url: absoluteSiteUrl("/"),
     siteName: "Propenu",
     type: "website",
     images: [
@@ -63,6 +65,35 @@ export const metadata: Metadata = {
   },
 };
 
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${absoluteSiteUrl("/")}#organization`,
+      name: "Propenu",
+      url: absoluteSiteUrl("/"),
+      logo: absoluteSiteUrl(DEFAULT_OG_IMAGE),
+      sameAs: [
+        "https://www.linkedin.com/company/propenu",
+        "https://www.instagram.com/propenu",
+        "https://www.facebook.com/profile.php?id=61584609591479",
+        "https://www.youtube.com/@Propenu",
+        "https://x.com/propenu",
+        "https://play.google.com/store/apps/details?id=com.propenu.app",
+        "https://apps.apple.com/in/app/propenu/id6762111856",
+      ],
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${absoluteSiteUrl("/")}#website`,
+      name: "Propenu",
+      url: absoluteSiteUrl("/"),
+      publisher: { "@id": `${absoluteSiteUrl("/")}#organization` },
+    },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -70,6 +101,10 @@ export default function RootLayout({
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
+        />
         <meta
           name="msvalidate.01"
           content="45124C07DE0224D7D653C8D2B5EDA257"

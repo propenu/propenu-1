@@ -5,6 +5,7 @@ const API_PROXY_TARGET = (
 ).replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
+  output: "standalone",
 
   reactCompiler: true,
 

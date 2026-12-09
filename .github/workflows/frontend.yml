@@ -1,0 +1,226 @@
+name: Frontend CI/CD
+
+on:
+  push:
+    branches:
+      - deploy
+    paths:
+      - "frontend/web/**"
+      - ".github/workflows/frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Next.js frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: frontend/web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+
+      - name: Create production environment
+        env:
+          FRONTEND_ENV: ${{ secrets.PROPENU_FRONTEND_ENV }}
+        run: |
+          if [ -z "$FRONTEND_ENV" ]; then
+            echo "Frontend environment secret is missing"
+            exit 1
+          fi
+
+          umask 077
+          printf '%s\n' "$FRONTEND_ENV" > .env.production
+
+      - name: Install dependencies
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Build frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+        run: npm run build
+
+      - name: Prepare standalone release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/frontend-release"
+
+          cp -a .next/standalone/. "$RUNNER_TEMP/frontend-release/"
+
+          if [ -f "$RUNNER_TEMP/frontend-release/frontend/web/server.js" ]; then
+            APP_DIR="$RUNNER_TEMP/frontend-release/frontend/web"
+          elif [ -f "$RUNNER_TEMP/frontend-release/server.js" ]; then
+            APP_DIR="$RUNNER_TEMP/frontend-release"
+          else
+            echo "Standalone server.js not found"
+            exit 1
+          fi
+
+          mkdir -p "$APP_DIR/.next/static"
+
+          cp -a .next/static/. "$APP_DIR/.next/static/"
+
+          if [ -d public ]; then
+            mkdir -p "$APP_DIR/public"
+            cp -a public/. "$APP_DIR/public/"
+          fi
+
+          find "$RUNNER_TEMP/frontend-release" \
+            -type f -name '.env*' -delete
+
+          tar -czf "$RUNNER_TEMP/frontend-release.tar.gz" \
+            -C "$RUNNER_TEMP/frontend-release" .
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build-${{ github.sha }}
+          path: ${{ runner.temp }}/frontend-release.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy frontend to AWS
+    needs: build
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    steps:
+      - name: Download frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build-${{ github.sha }}
+          path: ${{ runner.temp }}/frontend-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Deploy new release
+        shell: bash
+        env:
+          FRONTEND_ENV: ${{ secrets.PROPENU_FRONTEND_ENV }}
+          RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          ARTIFACT_DIR: ${{ runner.temp }}/frontend-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+
+          export PATH="/home/ubuntu/.nvm/versions/node/v22.23.5/bin:$PATH"
+          export PM2_HOME="/home/ubuntu/.pm2"
+
+          BASE_DIR="/var/www/propenu-frontend"
+          RELEASE_DIR="$BASE_DIR/releases/$RELEASE_ID"
+          APP_NAME="propenu-frontend"
+
+          command -v pm2
+          command -v node
+
+          if [ -z "$FRONTEND_ENV" ]; then
+            echo "Frontend environment secret is missing"
+            exit 1
+          fi
+
+          OLD_SCRIPT="$(pm2 jlist | node -e '
+            let data = "";
+            process.stdin.on("data", c => data += c);
+            process.stdin.on("end", () => {
+              const app = JSON.parse(data).find(p => p.name === "propenu-frontend");
+              if (app) process.stdout.write(app.pm2_env.pm_exec_path);
+            });
+          ')"
+
+          if [ ! -f "$OLD_SCRIPT" ]; then
+            echo "Existing release not found. Aborting."
+            exit 1
+          fi
+
+          mkdir -p "$RELEASE_DIR"
+
+          tar -xzf "$ARTIFACT_DIR/frontend-release.tar.gz" \
+            -C "$RELEASE_DIR"
+
+          if [ -f "$RELEASE_DIR/frontend/web/server.js" ]; then
+            APP_DIR="$RELEASE_DIR/frontend/web"
+          elif [ -f "$RELEASE_DIR/server.js" ]; then
+            APP_DIR="$RELEASE_DIR"
+          else
+            echo "server.js not found"
+            exit 1
+          fi
+
+          umask 077
+          printf '%s\n' "$FRONTEND_ENV" > "$APP_DIR/.env.production"
+
+          start_frontend() {
+            local script="$1"
+
+            PORT=3001 \
+            HOSTNAME=127.0.0.1 \
+            NODE_ENV=production \
+            pm2 start "$script" \
+              --name "$APP_NAME" \
+              --cwd "$(dirname "$script")" \
+              --time
+          }
+
+          health_check() {
+            for attempt in $(seq 1 30); do
+              if curl -fsS --max-time 5 \
+                http://127.0.0.1:3001/ > /dev/null; then
+                return 0
+              fi
+
+              sleep 2
+            done
+
+            return 1
+          }
+
+          rollback() {
+            echo "Deployment failed. Restoring previous release."
+
+            pm2 delete "$APP_NAME" || true
+
+            start_frontend "$OLD_SCRIPT"
+
+            if health_check; then
+              pm2 save
+              echo "Rollback successful"
+            else
+              echo "::error::Rollback health check failed"
+            fi
+          }
+
+          echo "Deploying release: $RELEASE_ID"
+
+          pm2 delete "$APP_NAME"
+
+          if start_frontend "$APP_DIR/server.js" && health_check; then
+            pm2 save
+            pm2 status
+            echo "Frontend deployed successfully"
+          else
+            pm2 logs "$APP_NAME" --lines 30 --nostream || true
+            rollback
+            exit 1
+          fi
+
+      - name: Cleanup downloaded artifact
+        if: always()
+        run: |
+          rm -rf "${{ runner.temp }}/frontend-${{ github.run_id }}-${{ github.run_attempt }}"
